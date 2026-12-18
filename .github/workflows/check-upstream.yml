@@ -1,0 +1,85 @@
+name: Check fxfall upstream for SK-D840L
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: d840l-fxfall-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check fxfall/ZWRT mainline fingerprints
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Run upstream check
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/check_upstream.py
+
+      - name: Open / refresh issue when review needed
+        if: fromJson(steps.check.outputs.result).verdict == 'needs_review'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESULT: ${{ steps.check.outputs.result }}
+        run: |
+          set -euo pipefail
+          latest=$(python3 -c 'import json,os; print(json.loads(os.environ["RESULT"])["latest_sha"])')
+          title="[D840L] fxfall upstream needs review: ${latest:0:12}"
+          body=$(cat <<EOF
+          fxfall/ZWRT 主线有新的提交，且硬件相关的共享文件发生了变化，需要人工确认 D840L 板型是否仍然适用。
+
+          - 当前 pin: $(python3 -c 'import json,os; print(json.loads(os.environ["RESULT"])["current_sha"])')
+          - 最新提交: $latest
+          - 时间: $(python3 -c 'import json,os; print(json.loads(os.environ["RESULT"])["latest_date"])')
+          - 提交说明: $(python3 -c 'import json,os; print(json.loads(os.environ["RESULT"])["latest_msg"])')
+
+          变化的指纹文件（详情见 workflow 日志）：
+          $(python3 -c 'import json,os; r=json.loads(os.environ["RESULT"]); print("\n".join("- "+p for p,v in r["fingerprints"].items() if not v["unchanged"]))')
+
+          确认无误后，在 Actions 里运行 ``Sync fxfall upstream``，填入该 SHA；如确认需要忽略指纹变化，勾选 force_sync。
+          EOF
+          )
+          existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
+
+      - name: Open / refresh issue when safe to sync
+        if: fromJson(steps.check.outputs.result).verdict == 'safe_to_sync'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RESULT: ${{ steps.check.outputs.result }}
+        run: |
+          set -euo pipefail
+          latest=$(python3 -c 'import json,os; print(json.loads(os.environ["RESULT"])["latest_sha"])')
+          title="[D840L] fxfall upstream ready to sync: ${latest:0:12}"
+          body=$(cat <<EOF
+          fxfall/ZWRT 主线有新提交，硬件相关共享文件未变化，指纹闸门通过，可以同步。
+
+          - 最新提交: $latest
+          - 时间: $(python3 -c 'import json,os; print(json.loads(os.environ["RESULT"])["latest_date"])')
+          - 提交说明: $(python3 -c 'import json,os; print(json.loads(os.environ["RESULT"])["latest_msg"])')
+
+          在 Actions 里运行 ``Sync fxfall upstream``，填入该 SHA 即可触发重新编译。编译完成后仍需按「验证与安装」做 initramfs TFTP 实机核对。
+          EOF
+          )
+          existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi
