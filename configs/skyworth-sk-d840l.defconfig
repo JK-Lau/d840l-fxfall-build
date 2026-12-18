@@ -1,0 +1,23 @@
+# Skyworth SK-D840L defconfig for fxfall/ZWRT upstream mainline (ZFP V4.0).
+# fxfall v4.0 auto-loads community/*.mk and zte/*.dts, so only the device
+# selector is needed; `make defconfig` fills in the rest from target defaults.
+# No Wi-Fi / downstream-PON (miniolt) / usteer / mesh packages are disabled
+# here on purpose: the D840L board profile never selects them in the first
+# place (unlike the G100S fork which had to strip them back out).
+# NPU hardware offload (kmod-zte-npu / npu-qos, etc.) is intentionally kept.
+#
+# The build workflow appends CONFIG_GOLANG_EXTERNAL_BOOTSTRAP_ROOT from the
+# runner's Go SDK at build time, and enables a separate initramfs .itb for
+# safe TFTP verification before NAND sysupgrade.
+
+CONFIG_TARGET_zte=y
+CONFIG_TARGET_zte_zx279133=y
+CONFIG_TARGET_zte_zx279133_DEVICE_skyworth_sk-d840l=y
+
+# Separate initramfs image for TFTP in-memory boot validation
+CONFIG_TARGET_ROOTFS_INITRAMFS=y
+CONFIG_TARGET_ROOTFS_INITRAMFS_SEPARATE=y
+CONFIG_TARGET_INITRAMFS_COMPRESSION_XZ=y
+
+# APK package format (fxfall/iStoreOS 25.12 default); do not force APKG
+CONFIG_USE_APK=y
