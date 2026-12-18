@@ -1,0 +1,42 @@
+name: Sync fxfall upstream for SK-D840L
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Upstream commit SHA (from the check-upstream issue)'
+        required: true
+      force_sync:
+        description: 'Override fingerprint gate after manual review'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: d840l-fxfall-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Advance pin and rebuild
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync upstream pin (fingerprint gated)
+        id: sync
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_BRANCH: ${{ github.ref_name }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          SYNC_REF: ${{ inputs.ref }}
+          FORCE_SYNC: ${{ inputs.force_sync }}
+        run: |
+          set -euo pipefail
+          args="--ref $SYNC_REF"
+          if [ "$FORCE_SYNC" = "true" ]; then args="$args --force"; fi
+          python3 scripts/sync_upstream.py $args
