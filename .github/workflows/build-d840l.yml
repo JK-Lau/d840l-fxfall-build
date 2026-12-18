@@ -140,8 +140,11 @@ jobs:
           set -euo pipefail
           make target/linux/clean
           make target/linux/prepare QUILT= V=s 2>&1 | tee /tmp/prepare.log
-          if grep -Ei 'offset|FAILED' /tmp/prepare.log; then
-            echo "::error::Upstream kernel patch stack has offset/FAILED entries"
+          # Follow fxfall's own gate: hunk failures / offsets / fuzz only.
+          # Do NOT use -i: prepare logs harmless lowercase "Download failed."
+          # lines for optional blobs, which must not fail the patch gate.
+          if grep -E 'Hunk #[0-9]+ FAILED|[0-9]+ offset|fuzz' /tmp/prepare.log; then
+            echo "::error::Upstream kernel patch stack has offset/fuzz/hunk failures"
             exit 1
           fi
           echo "PASS: kernel patches applied with no offset/fuzz"
