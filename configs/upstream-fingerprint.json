@@ -1,0 +1,30 @@
+{
+  "description": "D840L hardware-compatibility fingerprints for the fxfall/ZWRT upstream mainline (ZFP V4.0). When new upstream commits change any of these blobs, the sync workflow stops and requires manual review. fxfall has no release tags, so refs are tracked by commit SHA.",
+  "upstream": "fxfall/ZWRT",
+  "branch": "next",
+  "verified_sha": "7ed52d73613356e5d33b78e6d1561c721df80dd1",
+  "verified_date": "2026-12-18",
+  "files": {
+    "target/linux/zte/files/arch/arm64/boot/dts/zte/zx279133-xgpon-onu.dtsi": {
+      "sha": "aa41cf2e89c24b135778765c77f497d77a590547",
+      "why": "shared DTS template: mdio0 phy11/12/13, direct_ge_ports port@1/2/3, nppt, reserved-memory layout"
+    },
+    "target/linux/zte/image/Makefile": {
+      "sha": "be8ddc2be5e80e5bdf14224f3b727630668c946c",
+      "why": "board-community/*.mk drop-in inclusion + FIT/kernel image build rules"
+    },
+    "target/linux/zte/image/pon-onus.mk": {
+      "sha": "6312f9d823f92207d9f2ed085f9b18ff00984fb9",
+      "why": "Device/zte-xgpon-onu-zxboot-ubi definition the D840L profile inherits"
+    }
+  },
+  "device_symbol": {
+    "pattern": "^CONFIG_TARGET(_DEVICE)?_zte_zx279133_DEVICE_skyworth_sk-d840l=y$",
+    "why": "defconfig board selector spelling; if upstream switches symbol format the D840L defconfig/assertions must be updated"
+  },
+  "notes": [
+    "The D840L board DTS and profile are injected from this repo and are not compared against upstream.",
+    "A fingerprint change does NOT necessarily mean incompatibility, but it does require a human decision before advancing the pin.",
+    "Update verified_sha and file SHAs here only after reviewing new commits and confirming the D840L profile still applies."
+  ]
+}
