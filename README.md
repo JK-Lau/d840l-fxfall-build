@@ -1,4 +1,11 @@
-# ZWRT for Skyworth SK-D840L
+# ZWRT for Skyworth SK-D840L（中国移动 4×GE / HW V2.0）
+
+> [!CAUTION]
+> **刷机前务必确认版本：本固件仅适用于 Skyworth SK-D840L「中国移动版」——HW V2.0 / vid=4（TDY0A）/ 4×GE（全千兆，无 2.5G 网口）/ 无 Wi-Fi。**
+>
+> 上游 [fxfall/ZWRT](https://github.com/fxfall/ZWRT) 自带一个**完全同名**的 `skyworth_sk-d840l` 板型，但那是**中国电信版**（HW 133s / vid=5 / 1×2.5G+3×GE / 22 MiB raw FIT + 224 MiB UBI），分区布局与启动槽均不同。**两者严禁互刷，刷错将直接变砖。**
+>
+> 刷机前请核对原机参数：`BoardType=SK-D840L`、`BoardVID=4`、`GEPort=4`、`2.5GE=0`、`WifiDevNum=0`（硬件 V2.0 / 软件 V2.0.0），全部吻合才可刷写。
 
 > [!NOTE]
 > 已实机验证并固化的版本：**fxfall/ZWRT `7ed52d7`**（ZFP V4.0，Linux 7.3.9）——已完成编译、SHA256 校验、FIT/DTB 校验、TFTP 内存验证与 sysupgrade 固化，冷启动复验通过，硬件加速自检 9/9 PASS。自动编译现已改为每 3 天跟随上游 `master` 最新提交，新产物以 `upstream-build-info.txt` 中的 SHA 为准，刷机前请做实机核对。
@@ -24,7 +31,8 @@
 
 | 项目 | 值 |
 |---|---|
-| 机型 | Skyworth SK-D840L（中国移动 10G PON ONU，纯有线，无 Wi-Fi） |
+| 机型 | **Skyworth SK-D840L 中国移动版**（HW V2.0，vid=4 / TDY0A，10G PON ONU，纯有线 4×GE，无 Wi-Fi） |
+| 版本区分 | **仅中国移动 4×GE 版**；不兼容上游同名的中国电信版（vid=5 / HW 133s，1×2.5G+3×GE，不同分区布局） |
 | SoC | ZTE ZXIC ZX279133，双核 Cortex-A53 |
 | 内存 | 512 MiB DDR，实际可用约 410 MiB |
 | 闪存 | 256 MiB SPI-NAND（Winbond W25N02KV），128 KiB 擦除块 |
@@ -37,7 +45,7 @@
 
 ## 注意事项
 
-- **仅限 SK-D840L**：不同机型的分区表、U-Boot 与板级 DTS 均不同，严禁跨机型刷写。
+- **仅限 SK-D840L 中国移动 4×GE 版（HW V2.0 / vid=4）**：上游同名的中国电信版（vid=5 / 1×2.5G+3×GE）及其他机型的分区表、U-Boot 与板级 DTS 均不同，严禁跨版本、跨机型刷写。
 - **刷机前全量备份**：务必先完成 14 个 MTD 分区的完整备份并校验 SHA256，尤其 `wlan` 与 `usercfg` 分区——BOSA 光校准数据只存在这里，丢失会导致光口无法正常工作。
 - **刷写过程勿断电**：sysupgrade 写 flash 期间断电可能导致设备无法启动。
 - **无光纤时自检状态**：未接光纤或未完成运营商认证时，PON 自检会显示 `onu_state=O1`、`service_ready=0`，属正常现象，不代表硬件加速异常。
