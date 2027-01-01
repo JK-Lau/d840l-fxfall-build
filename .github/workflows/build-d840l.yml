@@ -1,6 +1,9 @@
 name: Build ZWRT for Skyworth SK-D840L
 
 on:
+  schedule:
+    # Every 3 days at 10:28 China Standard Time (UTC+8); follows upstream master HEAD.
+    - cron: '28 2 */3 * *'
   workflow_dispatch:
 
 permissions:
@@ -11,11 +14,12 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # fxfall/ZWRT upstream mainline (ZFP V4.0, Linux 7.3.9). Pinned to a SHA
-  # so builds are reproducible; the sync-upstream workflow advances this pin
-  # only after the check-upstream fingerprint gate passes.
+  # fxfall/ZWRT upstream mainline (ZFP V4.0). The retired `next` branch was
+  # merged into `master`; scheduled builds follow `master` HEAD automatically.
+  # Our SK-D840L (China Mobile, 4xGE, HW V2.0) DTS/profile/defconfig are
+  # injected below and override the upstream same-name China Telecom variant.
   UPSTREAM_REPO: https://github.com/fxfall/ZWRT.git
-  UPSTREAM_SHA: 7ed52d73613356e5d33b78e6d1561c721df80dd1
+  UPSTREAM_REF: master
 
 jobs:
   build:
@@ -61,26 +65,28 @@ jobs:
           go-version: '1.24.6'
           cache: false
 
-      - name: Clone pinned upstream source
+      - name: Clone upstream mainline ($UPSTREAM_REF)
         run: |
           set -euo pipefail
           ok=0
           for attempt in 1 2 3; do
             rm -rf zwrt
-            echo "Clone attempt $attempt/3"
-            if git clone "$UPSTREAM_REPO" zwrt; then
-              cd zwrt
-              if git checkout --detach "$UPSTREAM_SHA"; then
-                test "$(git rev-parse HEAD)" = "$UPSTREAM_SHA"
+            echo "Clone attempt $attempt/3 (ref=$UPSTREAM_REF)"
+            if git clone --depth 1 --branch "$UPSTREAM_REF" "$UPSTREAM_REPO" zwrt; then
+              if (
+                cd zwrt
+                git checkout --detach HEAD
                 echo "Upstream commit: $(git rev-parse HEAD)"
+                echo "UPSTREAM_BUILT_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+                echo "UPSTREAM_BUILT_DATE=$(git log -1 --format=%cI)" >> "$GITHUB_ENV"
+              ); then
                 ok=1
                 break
               fi
-              cd ..
             fi
             sleep 5
           done
-          test "$ok" -eq 1 || { echo "::error::Failed to clone pinned upstream after 3 attempts"; exit 1; }
+          test "$ok" -eq 1 || { echo "::error::Failed to clone upstream $UPSTREAM_REF after 3 attempts"; exit 1; }
 
       - name: Inject SK-D840L DTS, profile and defconfig
         run: |
@@ -97,6 +103,41 @@ jobs:
           # Assert our board is registered by the wildcard loader
           grep -n 'skyworth_sk-d840l' target/linux/zte/image/boards/community/skyworth_sk-d840l.mk
           test -f target/linux/zte/files/arch/arm64/boot/dts/zte/zx279133-skyworth-sk-d840l.dts
+
+      - name: Warn on hardware fingerprint drift (non-blocking)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.parse, urllib.request
+          fp = json.load(open("configs/upstream-fingerprint.json", encoding="utf-8"))
+          upstream = fp["upstream"]
+          sha = os.environ["UPSTREAM_BUILT_SHA"]
+          token = os.environ.get("GH_TOKEN", "")
+          changed = []
+          for path, meta in fp["files"].items():
+              enc = urllib.parse.quote(path, safe="/")
+              headers = {"Accept": "application/vnd.github+json", "User-Agent": "d840l-fxfall-build"}
+              if token:
+                  headers["Authorization"] = f"Bearer {token}"
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{upstream}/contents/{enc}?ref={sha}",
+                  headers=headers)
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      blob = json.loads(resp.read().decode("utf-8")).get("sha", "")
+              except Exception as exc:
+                  print(f"::warning::Fingerprint lookup failed for {path}: {exc}")
+                  continue
+              if blob != meta["sha"]:
+                  changed.append(path)
+          if changed:
+              print("::warning::Hardware-relevant upstream files differ from verified baseline: "
+                    + ", ".join(changed))
+              print("::warning::Automatic upstream-following build: verify with initramfs TFTP before sysupgrade.")
+          else:
+              print("Hardware fingerprints match verified baseline.")
+          PY
 
       - name: Init feeds
         working-directory: zwrt
@@ -169,6 +210,14 @@ jobs:
         run: |
           set -euo pipefail
           cd zwrt/bin/targets/zte/zx279133
+          cat > upstream-build-info.txt <<EOF
+          upstream_repo=$UPSTREAM_REPO
+          upstream_ref=$UPSTREAM_REF
+          upstream_sha=${UPSTREAM_BUILT_SHA:-unknown}
+          upstream_commit_date=${UPSTREAM_BUILT_DATE:-unknown}
+          build_run=${GITHUB_RUN_ID}
+          board=skyworth_sk-d840l (China Mobile, 4xGE, HW V2.0)
+          EOF
           find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt
           ls -lh .
           echo '--- D840L image candidates ---'

@@ -1,7 +1,7 @@
 {
-  "description": "D840L hardware-compatibility fingerprints for the fxfall/ZWRT upstream mainline (ZFP V4.0). When new upstream commits change any of these blobs, the sync workflow stops and requires manual review. fxfall has no release tags, so refs are tracked by commit SHA.",
+  "description": "D840L hardware-compatibility fingerprints for the fxfall/ZWRT upstream mainline (ZFP V4.0). The upstream `next` branch was merged/retired at the end of 2026-12, and `master` is now the active mainline; builds follow `master` automatically every 3 days. These fingerprints record the last manually verified baseline, so a drift warning is emitted when hardware-relevant upstream files change. fxfall has no release tags, so refs are tracked by commit SHA.",
   "upstream": "fxfall/ZWRT",
-  "branch": "next",
+  "branch": "master",
   "verified_sha": "7ed52d73613356e5d33b78e6d1561c721df80dd1",
   "verified_date": "2026-12-18",
   "files": {

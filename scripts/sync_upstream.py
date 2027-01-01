@@ -14,7 +14,6 @@ import urllib.parse
 import urllib.request
 
 FP_PATH = "configs/upstream-fingerprint.json"
-WF_PATH = ".github/workflows/build-d840l.yml"
 README = "README.md"
 
 
@@ -100,18 +99,11 @@ def main():
         json.dump(fp, f, ensure_ascii=False, indent=2)
         f.write("\n")
 
-    # ---- update build workflow pin ----
-    wf = open(WF_PATH, encoding="utf-8").read()
-    wf = replace_once(wf, r"^  UPSTREAM_SHA: [0-9a-f]{40}$",
-                      f"  UPSTREAM_SHA: {sha}", "UPSTREAM_SHA")
-    with open(WF_PATH, "w", encoding="utf-8") as f:
-        f.write(wf)
-
     # ---- update README note ----
     rd = open(README, encoding="utf-8").read()
     note = (
-        f"> [!NOTE]\n> 已同步到 fxfall/ZWRT 上游 `{sha}`（{today}）。"
-        "指纹闸门已通过；正在重新编译。产物尚未下载与实机验证，"
+        f"> [!NOTE]\n> 人工验证基线已更新到 fxfall/ZWRT 上游 `{sha}`（{today}）。"
+        "自动编译每 3 天 10:28（北京时间）跟随 `master` 最新提交；"
         "安装前请按「验证与安装」流程先用 initramfs TFTP 启动核对。\n"
     )
     rd = re.sub(r"> \[!(?:NOTE|SUCCESS)\]\n(?:>.*\n?)+", note, rd, count=1, flags=re.M)
@@ -124,9 +116,11 @@ def main():
         branch = run(["git", "branch", "--show-current"]).stdout.strip()
     if not branch:
         raise SystemExit("TARGET_BRANCH env is required (detached HEAD)")
+    run(["git", "fetch", "origin", branch])
+    run(["git", "rebase", f"origin/{branch}"])
     run(["git", "config", "user.name", "d840l-upstream-sync"])
     run(["git", "config", "user.email", "d840l-upstream-sync@users.noreply.github.com"])
-    run(["git", "add", FP_PATH, WF_PATH, README])
+    run(["git", "add", FP_PATH, README])
     commit = run(["git", "commit", "-m", f"Sync fxfall upstream to {sha[:12]}"], check=False)
     if commit.returncode != 0 and "nothing to commit" not in commit.stdout:
         print(commit.stdout, commit.stderr)

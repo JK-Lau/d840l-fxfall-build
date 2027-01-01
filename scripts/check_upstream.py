@@ -29,18 +29,51 @@ def gh_api(path, token):
 
 def get_blob_sha(path, ref, token, upstream):
     enc = urllib.parse.quote(path, safe="/")
-    obj = gh_api(f"/repos/{upstream}/contents/{enc}?ref={ref}", token)
+    try:
+        obj = gh_api(f"/repos/{upstream}/contents/{enc}?ref={ref}", token)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            print(f"::warning::Upstream fingerprint file missing: {path}", file=sys.stderr)
+            return ""
+        raise
     return obj.get("sha", "")
+
+
+def resolve_branch(upstream, branch, token):
+    """Fall back to the upstream default branch if the configured branch was retired."""
+    try:
+        gh_api(f"/repos/{upstream}/commits?sha={branch}&per_page=1", token)
+        return branch
+    except urllib.error.HTTPError as e:
+        if e.code != 404:
+            raise
+        meta = gh_api(f"/repos/{upstream}", token)
+        default = meta.get("default_branch", "")
+        if not default:
+            raise SystemExit(
+                f"::error::Branch '{branch}' not found on {upstream} and no default branch reported"
+            )
+        print(
+            f"::warning::Branch '{branch}' no longer exists on {upstream}; "
+            f"using default branch '{default}' (update {FP_PATH})",
+            file=sys.stderr,
+        )
+        return default
 
 
 def main():
     token = os.environ.get("GH_TOKEN", "")
     fp = json.load(open(FP_PATH, encoding="utf-8"))
     upstream = fp["upstream"]
-    branch = fp["branch"]
+    branch = resolve_branch(upstream, fp["branch"], token)
     cur_sha = fp["verified_sha"]
 
-    commits = gh_api(f"/repos/{upstream}/commits?sha={branch}&per_page=1", token)
+    try:
+        commits = gh_api(f"/repos/{upstream}/commits?sha={branch}&per_page=1", token)
+    except urllib.error.HTTPError as e:
+        raise SystemExit(
+            f"::error::GitHub API HTTP {e.code} while checking {upstream}@{branch}: {e.reason}"
+        )
     if not commits:
         print("No commits found", file=sys.stderr)
         return 2

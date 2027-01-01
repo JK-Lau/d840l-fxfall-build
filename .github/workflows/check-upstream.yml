@@ -2,7 +2,8 @@ name: Check fxfall upstream for SK-D840L
 
 on:
   schedule:
-    - cron: '0 2 * * *'
+    # Every 3 days at 10:26 China Standard Time (UTC+8), 2 min before the build.
+    - cron: '26 2 */3 * *'
   workflow_dispatch:
 
 permissions:
@@ -48,12 +49,16 @@ jobs:
           变化的指纹文件（详情见 workflow 日志）：
           $(python3 -c 'import json,os; r=json.loads(os.environ["RESULT"]); print("\n".join("- "+p for p,v in r["fingerprints"].items() if not v["unchanged"]))')
 
-          确认无误后，在 Actions 里运行 ``Sync fxfall upstream``，填入该 SHA；如确认需要忽略指纹变化，勾选 force_sync。
+          自动编译已改为每 3 天 10:28（北京时间）跟随 fxfall/ZWRT `master` 最新提交；指纹变化会在构建日志中给出警告但不阻断编译。刷机前请按「验证与安装」先用 initramfs TFTP 实机核对；确认无误后可在 Actions 里运行 ``Sync fxfall upstream`` 刷新人工验证基线（必要时勾选 force_sync）。
           EOF
           )
           existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$body"
+            if gh issue view "$existing" --comments --json comments --jq '.comments[].body' | grep -Fq "$latest"; then
+              echo "Already reported $latest in issue #$existing"
+            else
+              gh issue comment "$existing" --body "$body"
+            fi
           else
             gh issue create --title "$title" --body "$body"
           fi
@@ -74,12 +79,16 @@ jobs:
           - 时间: $(python3 -c 'import json,os; print(json.loads(os.environ["RESULT"])["latest_date"])')
           - 提交说明: $(python3 -c 'import json,os; print(json.loads(os.environ["RESULT"])["latest_msg"])')
 
-          在 Actions 里运行 ``Sync fxfall upstream``，填入该 SHA 即可触发重新编译。编译完成后仍需按「验证与安装」做 initramfs TFTP 实机核对。
+          自动编译将于每 3 天 10:28（北京时间）跟随 `master` 最新提交；如需把该 SHA 标记为人工验证基线，可在 Actions 里运行 ``Sync fxfall upstream``。每次编译产物安装前仍需按「验证与安装」做 initramfs TFTP 实机核对。
           EOF
           )
           existing=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number // empty')
           if [ -n "$existing" ]; then
-            gh issue comment "$existing" --body "$body"
+            if gh issue view "$existing" --comments --json comments --jq '.comments[].body' | grep -Fq "$latest"; then
+              echo "Already reported $latest in issue #$existing"
+            else
+              gh issue comment "$existing" --body "$body"
+            fi
           else
             gh issue create --title "$title" --body "$body"
           fi

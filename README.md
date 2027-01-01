@@ -53,12 +53,12 @@
 
   内存启动不写 flash，失败直接断电即可回到原系统。
 
-## 长期同步
+## 自动编译与长期同步
 
-- `check-upstream.yml` 每天检查上游主线新提交：若与硬件相关的共享文件（基础 `.dtsi`、`image/Makefile`、`pon-onus.mk`）未变，开 issue 提示可同步；若变化，则开 issue 要求人工复核。
-- 人工确认后运行 `sync-upstream.yml` 并填入目标 SHA；脚本推进固定 pin、更新指纹基线、提交并触发重新编译。
-- 若确认上游变化不影响本板型，可勾选 `force_sync` 跳过指纹闸门。
-- 每次同步编译后，按上面「注意事项」用 initramfs 实机核对，再决定是否固化。
+- **自动编译**：`build-d840l.yml` 每 3 天 10:28（北京时间，`28 2 */3 * *`）自动跟随 fxfall/ZWRT `master` 最新提交编译；编译时会注入本仓库的 SK-D840L（中国移动 4×GE / HW V2.0）DTS、profile 与 defconfig，覆盖上游同名的中国电信版本板级文件，并把实际使用的上游 SHA 写入产物 `upstream-build-info.txt`。
+- **变更提醒**：`check-upstream.yml` 每 3 天 10:26 检查上游主线与人工验证基线的差异；若硬件相关共享文件（基础 `.dtsi`、`image/Makefile`、`pon-onus.mk`）变化，会开 issue 提醒，构建日志也会给出非阻断警告。
+- **刷新人工验证基线**：实机核对无误后，可运行 `sync-upstream.yml` 并填入目标 SHA 更新 `configs/upstream-fingerprint.json`（若确认上游变化不影响本板型，可勾选 `force_sync`）。
+- 每次自动编译产物安装前，按上面「注意事项」先用 initramfs 实机核对，再决定是否固化。
 
 ## 许可
 
